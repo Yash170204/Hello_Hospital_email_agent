@@ -26,24 +26,29 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import chromadb                       # noqa: E402
-import google.generativeai as genai   # noqa: E402
+from google import genai              # noqa: E402
+from google.genai import types        # noqa: E402
 
 # Gemini API key
 GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY")
+client: genai.Client | None = None
+
 if not GEMINI_API_KEY:
     print(
         "⚠️  [LLM] GEMINI_API_KEY is not set — "
         "generate_llm_draft() will return a fallback placeholder."
     )
 else:
-    genai.configure(api_key=GEMINI_API_KEY)
+    client = genai.Client(api_key=GEMINI_API_KEY)
 
 # ---------------------------------------------------------------------------
 # ChromaDB connection
 # ---------------------------------------------------------------------------
 CHROMA_DIR: str = str(Path(__file__).resolve().parent / "chroma_db")
 COLLECTION_NAME: str = "hellohospital_kb"
-EMBEDDING_MODEL: str = "models/text-embedding-004"
+# Top‑K chunks to retrieve for context
+TOP_K: int = 3
+EMBEDDING_MODEL: str = "gemini-embedding-2"
 
 # Top‑K chunks to retrieve for context
 TOP_K: int = 3
@@ -87,13 +92,16 @@ def _retrieve_context(email_body: str, collection: chromadb.Collection) -> List[
     list[str]
         Up to ``TOP_K`` document strings ranked by semantic similarity.
     """
+    if client is None:
+        return []
+
     # Generate an embedding for the query email
-    result = genai.embed_content(
+    response = client.models.embed_content(
         model=EMBEDDING_MODEL,
-        content=email_body,
-        task_type="RETRIEVAL_QUERY",
+        contents=email_body,
+        config=types.EmbedContentConfig(task_type="RETRIEVAL_QUERY")
     )
-    query_embedding: List[float] = result["embedding"]
+    query_embedding: List[float] = response.embeddings[0].values
 
     # Query ChromaDB
     results = collection.query(
@@ -210,13 +218,14 @@ def generate_llm_draft(email_body: str) -> str:
         )
 
     # --- Step 3: Call Gemini ---
-    print("[LLM] 🤖  Calling Gemini gemini-1.5-flash …")
-    model = genai.GenerativeModel(
-        model_name="gemini-1.5-flash",
-        system_instruction=system_prompt,
+    print("[LLM] 🤖  Calling Gemini gemini-2.5-flash …")
+    response = client.models.generate_content(
+        model="gemini-2.5-flash",
+        contents=email_body,
+        config=types.GenerateContentConfig(
+            system_instruction=system_prompt
+        )
     )
-
-    response = model.generate_content(email_body)
     draft: str = response.text
 
     print(f"[LLM] ✅  Draft generated ({len(draft)} chars).")
