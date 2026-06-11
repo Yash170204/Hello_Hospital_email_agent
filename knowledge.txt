@@ -1,32 +1,41 @@
-HelloHospital — Business Overview
-HelloHospital provides simple, secure software made specifically for Indian doctors. The platform functions as a comprehensive clinic management application designed to reduce paperwork and administrative headaches. The company is on a mission to help build over one million modern clinics across Tier-2 and Tier-3 cities in India.
+HelloHospital — Business Overview & Mission
+HelloHospital is a healthcare software platform specifically designed for Indian doctors to simplify clinic management. The platform functions as a comprehensive clinic management application designed to reduce paperwork and administrative headaches. The company's mission is to help build over 1 million modern clinics across Tier-2 and Tier-3 cities in India. Their core philosophy is that AI should empower better healthcare, not replace doctors.
+
+Industry Pain Points
+The platform was built to address significant friction points in traditional healthcare delivery. EMR Data Silos: 45% of patient records remain static post-visit, leaving valuable clinical history underutilized. Protocol Drop-Off: 60% of patients lose connection between consultations, causing them to miss critical clinical follow-ups. Care Delivery Friction: 75% of care teams operate in silos, which leads to a fragmented patient experience.
 
 Target Audience — Ideal Users
-The software is designed for specialized clinical practices. It is explicitly listed as a perfect fit for Gynecology, Pediatrics, Cardiology, Surgical Specialists, and Diabetologists.
+The software is optimized for specialized clinical practices. It is explicitly listed as a perfect fit for Gynecology, Pediatrics, Cardiology, Surgical Specialists, and Diabetologists.
 
 Target Audience — Non-Ideal Users
 The platform is not intended for practices seeking generic AI chatbots, casual inquiry management, or marketing and spam campaigns.
 
-Automated Patient CRM
-The system provides a centralized dashboard to manage appointments, securely store patient records, and track daily clinical income.
+Digital Presence
+The platform generates a custom, lifetime free booking website and personal booking link for the clinic, helping doctors establish their online footprint.
+
+Appointment Management
+The system handles auto-booking, cancellations, reminders, and follow-up scheduling. It also automatically requests Google reviews after a patient visit.
+
+Missed Call Automation
+If a clinic misses a patient call, the software instantly sends a WhatsApp message with a booking link and initiates an auto follow-up sequence.
+
+Patient CRM
+Doctors get a searchable, centralized dashboard containing unique patient files, treatment summaries, prescription histories, and daily clinical income tracking.
 
 WhatsApp Communication
 Patient interactions, including automated follow-ups and reminders, are handled via a seamless WhatsApp-based system. Patients are not required to download any app.
 
-Missed Call Automation
-The software prevents lost opportunities by instantly sending a WhatsApp message and a booking link whenever a patient call is missed.
-
-Digital Presence
-Doctors receive a custom, lifetime free booking website and personal booking link to establish their online footprint.
-
 Revenue Management
-The platform tracks collections and handles automated payments upon booking.
+A dedicated dashboard allows clinics to track collections, manage automated payments upon booking, and send outstanding payment reminders.
+
+Built-in Clinical Protocols
+The software includes built-in clinical protocols for specific care journeys like IVF, Dental Fillings, Post-LASIK, Liver Transplants, and Cancer follow-ups.
 
 Onboarding & Pricing
-Setup: The platform features an instant setup process that takes under 10 minutes and does not require an IT expert. Trial: Doctors can start with a 1-month free trial. Account creation takes 30 seconds and requires no credit card.
+Onboarding: The setup is "zero-friction" and takes less than 10 minutes to complete without needing an IT expert. Process: Users create an account in 30 seconds, input clinic details such as specialty and OPD hours, and instantly claim their booking website. Pricing: The service offers a 1-month free trial, and no credit card or payments are required to set up the system.
 
 Security & Data Compliance
-Legal Compliance: HelloHospital is fully aligned with India's Digital Personal Data Protection (DPDP) Act 2023. The company acts as a Data Processor, operating solely under the doctor's instructions. Data Sovereignty: Data is hosted exclusively on secure, locally empanelled Indian cloud servers, ensuring 100% Indian sovereignty and data localization. Privacy & Isolation: Patient data is protected by logically partitioned database silos, meaning patient records are never merged or visible to other clinics. The company enforces a strict zero-third-party commercial sharing policy.
+DPDP Act Compliance: HelloHospital is fully aligned with India's Digital Personal Data Protection (DPDP) Act 2023. The platform acts strictly as a Data Processor under the doctor's direct instructions. Database Isolation: Each clinic receives a sandboxed database partition via logical tenant isolation, ensuring patient records are never merged or visible to other clinics. Data Sovereignty: Data is hosted exclusively on MeitY-empaneled local Indian cloud servers to comply with national data localization mandates. Zero Commercial Sharing: The platform enforces a strict policy against sharing patient databases with third parties.
 
 Company Leadership
-Founder & CEO: Swati Mittal. She is an IIT and MICA Alumna with over 10 years of experience in HealthTech and AI Automation.
+Founder & CEO: Swati Mittal is an IIT and MICA alumna with over 10 years of experience in HealthTech and AI Automation. Before founding HelloHospital, she consulted for over 400 SaaS startups.
