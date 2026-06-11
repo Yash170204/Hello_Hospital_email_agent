@@ -8,6 +8,7 @@ structured dictionaries.
 
 from __future__ import annotations
 
+import datetime
 import email
 import imaplib
 import os
@@ -93,10 +94,15 @@ def fetch_unread_emails() -> List[EmailRecord]:
         mail.login(email_account, email_password)  # type: ignore[arg-type]
         mail.select("inbox")
 
-        # Search for unread messages
-        status, message_ids = mail.search(None, "UNSEEN")
+        # 1. Format today's date dynamically to match IMAP standards (e.g., "11-Jun-2026")
+        today = datetime.date.today().strftime("%d-%b-%Y")
+
+        # 2. Search for unread messages arriving only from today onwards
+        search_criterion = f'(UNSEEN SINCE {today})'
+        status, message_ids = mail.search(None, search_criterion)
+        
         if status != "OK" or not message_ids[0]:
-            print("[INGEST] No unread emails found.")
+            print("[INGEST] No new unread emails found for today.")
             return emails
 
         for msg_id in message_ids[0].split():
