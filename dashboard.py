@@ -16,6 +16,7 @@ import smtplib
 import sqlite3
 from email.mime.text import MIMEText
 from typing import List
+import email.utils
 
 from dotenv import load_dotenv
 
@@ -125,6 +126,49 @@ st.set_page_config(
     layout="wide",
 )
 
+# Custom CSS for UI polishing, layout alignment, and the floating button
+st.markdown(
+    """
+    <style>
+    /* Relative positioning wrapper for floating compose elements */
+    .draft-container {
+        position: relative;
+    }
+    
+    /* Target Streamlit primary button component inside the container and style it to float */
+    .draft-container button {
+        position: absolute !important;
+        bottom: 12px !important;
+        right: 12px !important;
+        z-index: 99 !important;
+        background-color: #28a745 !important;
+        color: white !important;
+        border: 1px solid #28a745 !important;
+        border-radius: 6px !important;
+        padding: 6px 14px !important;
+        font-weight: 600 !important;
+        font-size: 0.9rem !important;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.15) !important;
+        transition: background-color 0.2s ease, border-color 0.2s ease !important;
+    }
+    
+    /* Darker green hover state */
+    .draft-container button:hover {
+        background-color: #218838 !important;
+        border-color: #1e7e34 !important;
+        color: white !important;
+    }
+    
+    /* Active/click state */
+    .draft-container button:active {
+        background-color: #1e7e34 !important;
+        border-color: #1c7430 !important;
+    }
+    </style>
+    """,
+    unsafe_allow_html=True
+)
+
 # ---- Header ----------------------------------------------------------------
 st.title("🏥 HelloHospital Support Queue")
 st.caption("Review AI‑drafted replies, make edits if needed, and send with one click.")
@@ -142,9 +186,21 @@ if not pending:
 # ---- Sidebar: email selector ------------------------------------------------
 st.sidebar.header("📬  Pending Emails")
 
-# Build human‑friendly labels: "From: alice@ex.com — Subject: Billing issue"
+def get_clean_sender_label(row: sqlite3.Row) -> str:
+    """Format the option to show a clean sender display name or ticket label."""
+    sender = row['sender']
+    email_id = row['id']
+    name, addr = email.utils.parseaddr(sender)
+    if name:
+        return f"Ticket: {name} (#{email_id})"
+    # If no name part, use the email prefix capitalized
+    prefix = addr.split('@')[0] if '@' in addr else addr
+    clean_prefix = prefix.replace('.', ' ').replace('-', ' ').title()
+    return f"Ticket: {clean_prefix} (#{email_id})"
+
+# Build unique, simplified labels
 email_labels: List[str] = [
-    f"From: {row['sender']}  —  Subject: {row['subject']}"
+    get_clean_sender_label(row)
     for row in pending
 ]
 
@@ -176,6 +232,32 @@ st.markdown(
     "make any edits you need, then click **Approve & Send Email**."
 )
 
+# Extract and parse sender info for header
+sender_name, sender_email = email.utils.parseaddr(selected_row["sender"])
+if not sender_name:
+    sender_name = sender_email.split('@')[0].replace('.', ' ').replace('-', ' ').title()
+
+# Metadata Header Panel
+st.markdown(
+    f"""
+    <div style="background-color: #f8f9fa; padding: 16px; border-radius: 8px; margin-bottom: 20px; border-left: 5px solid #007bff; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <div>
+                <span style="font-size: 1.25rem; font-weight: bold; color: #1e293b;">{sender_name}</span>
+                <span style="font-size: 0.95rem; color: #64748b; margin-left: 10px;">&lt;{sender_email}&gt;</span>
+            </div>
+            <span style="background-color: #e2e8f0; color: #475569; padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: 500;">
+                Ticket #{email_id}
+            </span>
+        </div>
+        <div style="font-size: 1rem; color: #334155; margin-top: 6px;">
+            <strong>Subject:</strong> {selected_row['subject']}
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+
 col_query, col_draft = st.columns(2)
 
 with col_query:
@@ -188,29 +270,31 @@ with col_query:
         # CRITICAL: key includes email_id so Streamlit creates a fresh widget
         # each time the user selects a different email in the sidebar.
         key=f"query_{email_id}",
+        label_visibility="collapsed"
     )
 
 with col_draft:
     st.markdown("#### ✏️  AI Draft Reply  *(editable)*")
+    st.markdown('<div class="draft-container">', unsafe_allow_html=True)
     edited_draft: str = st.text_area(
         "Edit the draft before sending",
         value=selected_row["ai_draft"],
         height=340,
         # CRITICAL: same per‑email key strategy for the editable area.
         key=f"draft_{email_id}",
+        label_visibility="collapsed"
     )
+    
+    # Render button inside the draft-container so it floats absolute
+    btn_clicked = st.button(
+        "✅  Approve & Send Email",
+        type="primary",
+        key=f"btn_{email_id}"
+    )
+    st.markdown('</div>', unsafe_allow_html=True)
 
-# ===========================================================================
-# Action bar
-# ===========================================================================
-st.markdown("---")
-
-# Prominent, full‑width primary button — impossible to miss.
-if st.button(
-    "✅  Approve & Send Email",
-    type="primary",
-    use_container_width=True,
-):
+# Trigger email dispatch and state updates on button click
+if btn_clicked:
     try:
         send_email(
             to_address=selected_row["sender"],
