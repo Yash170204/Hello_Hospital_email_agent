@@ -1,20 +1,21 @@
 """
 llm.py — RAG‑powered draft generation for HelloHospital HITL Agent.
 
-Retrieves relevant context from a ChromaDB knowledge base, injects it as
+Retrieves relevant context from a local JSON vector store, injects it as
 a strict "FACT SHEET" into a system prompt, and calls Google Gemini
-``gemini-1.5-flash`` to generate a professional support reply.
+``gemini-2.5-flash`` to generate a professional support reply.
 
 Prerequisites:
     1. Run ``python build_kb.py`` at least once to populate the vector store.
     2. Set ``GEMINI_API_KEY`` in ``.env``.
-    3. pip install chromadb google-generativeai python-dotenv
+    3. pip install google-genai python-dotenv
 """
 
 from __future__ import annotations
 
 import os
 import sys
+import json
 from pathlib import Path
 from typing import List
 
@@ -29,7 +30,6 @@ from dotenv import load_dotenv
 # ---------------------------------------------------------------------------
 load_dotenv()
 
-import chromadb                       # noqa: E402
 from google import genai              # noqa: E402
 from google.genai import types        # noqa: E402
 
@@ -46,34 +46,31 @@ else:
     client = genai.Client(api_key=GEMINI_API_KEY)
 
 # ---------------------------------------------------------------------------
-# ChromaDB connection
+# JSON Vector Store Connection
 # ---------------------------------------------------------------------------
-CHROMA_DIR: str = str(Path(__file__).resolve().parent / "chroma_db")
-COLLECTION_NAME: str = "hellohospital_kb"
-# Top‑K chunks to retrieve for context
-TOP_K: int = 3
+VECTOR_STORE_FILE: Path = Path(__file__).resolve().parent / "vector_store.json"
 EMBEDDING_MODEL: str = "gemini-embedding-2"
 
 # Top‑K chunks to retrieve for context
 TOP_K: int = 3
 
 
-def _get_collection() -> chromadb.Collection | None:
-    """Connect to the persistent ChromaDB store and return the KB collection.
+def _get_vector_store() -> List[dict] | None:
+    """Load the JSON vector store from disk.
 
-    Returns ``None`` (with a warning) if the store or collection doesn't
+    Returns ``None`` (with a warning) if the store file doesn't
     exist yet — this lets the agent degrade gracefully instead of crashing.
     """
+    if not VECTOR_STORE_FILE.exists():
+        print(f"[LLM] ⚠️  Vector store file '{VECTOR_STORE_FILE.name}' not found.")
+        return None
     try:
-        client: chromadb.ClientAPI = chromadb.PersistentClient(path=CHROMA_DIR)
-        collection = client.get_collection(name=COLLECTION_NAME)
-        print(
-            f"[LLM] 📚  Connected to ChromaDB collection "
-            f"'{COLLECTION_NAME}' ({collection.count()} docs)."
-        )
-        return collection
+        with open(VECTOR_STORE_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            print(f"[LLM] 📚  Loaded JSON vector store ({len(data)} docs).")
+            return data
     except Exception as exc:
-        print(f"[LLM] ⚠️  Could not load ChromaDB collection: {exc}")
+        print(f"[LLM] ⚠️  Could not load vector store file: {exc}")
         return None
 
 
@@ -81,15 +78,20 @@ def _get_collection() -> chromadb.Collection | None:
 # RAG retrieval
 # ---------------------------------------------------------------------------
 
-def _retrieve_context(email_body: str, collection: chromadb.Collection) -> List[str]:
+def _cosine_similarity(vec_a: List[float], vec_b: List[float]) -> float:
+    """Calculate the dot product (cosine similarity since Gemini embeddings are normalized)."""
+    return sum(a * b for a, b in zip(vec_a, vec_b))
+
+
+def _retrieve_context(email_body: str, store_data: List[dict]) -> List[str]:
     """Embed the incoming email and retrieve the top‑K relevant KB chunks.
 
     Parameters
     ----------
     email_body : str
         The plain‑text body of the customer's support email.
-    collection : chromadb.Collection
-        The ChromaDB collection to query.
+    store_data : list[dict]
+        The loaded vector store records.
 
     Returns
     -------
@@ -107,21 +109,25 @@ def _retrieve_context(email_body: str, collection: chromadb.Collection) -> List[
     )
     query_embedding: List[float] = response.embeddings[0].values
 
-    # Query ChromaDB
-    results = collection.query(
-        query_embeddings=[query_embedding],
-        n_results=TOP_K,
-    )
+    # Calculate similarity for each chunk in the vector store
+    scored_chunks = []
+    for record in store_data:
+        similarity = _cosine_similarity(query_embedding, record["embedding"])
+        scored_chunks.append((similarity, record["text"]))
 
-    documents: List[str] = results["documents"][0] if results["documents"] else []
+    # Sort descending by similarity score
+    scored_chunks.sort(key=lambda x: x[0], reverse=True)
 
-    print(f"[LLM] 🔍  Retrieved {len(documents)} context chunk(s) from KB.")
-    for i, doc in enumerate(documents, 1):
+    # Select top K chunks
+    top_chunks = [text for _, text in scored_chunks[:TOP_K]]
+
+    print(f"[LLM] 🔍  Retrieved {len(top_chunks)} context chunk(s) from KB.")
+    for i, doc in enumerate(top_chunks, 1):
         # Print a short preview for debugging
         preview: str = doc[:80].replace("\n", " ")
         print(f"       ├─ Chunk {i}: {preview}…")
 
-    return documents
+    return top_chunks
 
 
 # ---------------------------------------------------------------------------
@@ -154,7 +160,7 @@ def _build_prompt(context_chunks: List[str]) -> str:
     Parameters
     ----------
     context_chunks : list[str]
-        The retrieved text chunks from ChromaDB.
+        The retrieved text chunks.
 
     Returns
     -------
@@ -177,14 +183,14 @@ def generate_llm_draft(email_body: str) -> str:
 
     Pipeline
     --------
-    1. Connect to the ChromaDB knowledge base.
+    1. Connect to the JSON vector store.
     2. Embed the incoming ``email_body`` and retrieve the top‑3 relevant
-       chunks from the knowledge base.
+       chunks from the vector store.
     3. Build a system prompt with those chunks as a FACT SHEET.
-    4. Call Gemini ``gemini-1.5-flash`` to generate a draft reply.
+    4. Call Gemini ``gemini-2.5-flash`` to generate a draft reply.
 
     Falls back to a static placeholder if the API key is missing or if
-    ChromaDB is unavailable.
+    the vector store is unavailable.
 
     Parameters
     ----------
@@ -204,13 +210,13 @@ def generate_llm_draft(email_body: str) -> str:
             "shortly. — (Placeholder: GEMINI_API_KEY not configured.)"
         )
 
-    # --- Step 1: Retrieve context from ChromaDB ---
-    collection = _get_collection()
-    if collection is None or collection.count() == 0:
+    # --- Step 1: Retrieve context from JSON vector store ---
+    store_data = _get_vector_store()
+    if store_data is None or len(store_data) == 0:
         print("[LLM] ⚠️  No KB data available — generating without context.")
         context_chunks: List[str] = []
     else:
-        context_chunks = _retrieve_context(email_body, collection)
+        context_chunks = _retrieve_context(email_body, store_data)
 
     # --- Step 2: Build the system prompt ---
     if context_chunks:
