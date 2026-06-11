@@ -27,7 +27,8 @@ from dotenv import load_dotenv
 load_dotenv()
 
 import chromadb                       # noqa: E402
-import google.generativeai as genai   # noqa: E402
+from google import genai              # noqa: E402
+from google.genai import types        # noqa: E402
 
 # Gemini API key — required for embedding generation
 GEMINI_API_KEY: str | None = os.getenv("GEMINI_API_KEY")
@@ -36,14 +37,14 @@ if not GEMINI_API_KEY:
         "❌  GEMINI_API_KEY is not set.  "
         "Add it to your .env file and try again."
     )
-genai.configure(api_key=GEMINI_API_KEY)
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 # Paths
 KNOWLEDGE_FILE: Path = Path(__file__).resolve().parent / "knowledge.txt"
 CHROMA_DIR: str = str(Path(__file__).resolve().parent / "chroma_db")
 
 # Embedding model
-EMBEDDING_MODEL: str = "models/text-embedding-004"
+EMBEDDING_MODEL: str = "gemini-embedding-2"
 
 # ChromaDB collection name
 COLLECTION_NAME: str = "hellohospital_kb"
@@ -89,8 +90,8 @@ def load_and_chunk(filepath: Path) -> List[str]:
 def embed_texts(texts: List[str]) -> List[List[float]]:
     """Generate vector embeddings for a batch of text strings.
 
-    Uses the Google Gemini ``text-embedding-004`` model via
-    ``google.generativeai.embed_content``.
+    Uses the Google Gemini ``gemini-embedding-2`` model via the
+    ``google-genai`` SDK.
 
     Parameters
     ----------
@@ -102,12 +103,13 @@ def embed_texts(texts: List[str]) -> List[List[float]]:
     list[list[float]]
         One embedding vector per input text.
     """
-    result = genai.embed_content(
+    contents_list = [types.Content(parts=[types.Part.from_text(text=t)]) for t in texts]
+    response = client.models.embed_content(
         model=EMBEDDING_MODEL,
-        content=texts,
-        task_type="RETRIEVAL_DOCUMENT",
+        contents=contents_list,
+        config=types.EmbedContentConfig(task_type="RETRIEVAL_DOCUMENT")
     )
-    embeddings: List[List[float]] = result["embedding"]
+    embeddings: List[List[float]] = [emb.values for emb in response.embeddings]
     print(f"[KB] 🔢  Generated {len(embeddings)} embedding(s).")
     return embeddings
 
