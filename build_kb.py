@@ -3,19 +3,20 @@ build_kb.py — Knowledge‑base builder for HelloHospital RAG pipeline.
 
 Reads ``knowledge.txt``, splits it into paragraph‑level chunks, generates
 vector embeddings via the Google Gemini Embedding API, and stores
-everything in a persistent ChromaDB collection.
+everything in a local JSON vector store (vector_store.json).
 
 Usage:
     python build_kb.py          # one‑time build (or re‑run to refresh)
 
 Prerequisites:
-    pip install chromadb google-generativeai python-dotenv
+    pip install google-genai python-dotenv
 """
 
 from __future__ import annotations
 
 import os
 import sys
+import json
 from pathlib import Path
 from typing import List
 
@@ -30,7 +31,6 @@ from dotenv import load_dotenv
 # ---------------------------------------------------------------------------
 load_dotenv()
 
-import chromadb                       # noqa: E402
 from google import genai              # noqa: E402
 from google.genai import types        # noqa: E402
 
@@ -45,13 +45,10 @@ client = genai.Client(api_key=GEMINI_API_KEY)
 
 # Paths
 KNOWLEDGE_FILE: Path = Path(__file__).resolve().parent / "knowledge.txt"
-CHROMA_DIR: str = str(Path(__file__).resolve().parent / "chroma_db")
+VECTOR_STORE_FILE: Path = Path(__file__).resolve().parent / "vector_store.json"
 
 # Embedding model
 EMBEDDING_MODEL: str = "gemini-embedding-2"
-
-# ChromaDB collection name
-COLLECTION_NAME: str = "hellohospital_kb"
 
 
 # ---------------------------------------------------------------------------
@@ -119,11 +116,11 @@ def embed_texts(texts: List[str]) -> List[List[float]]:
 
 
 # ---------------------------------------------------------------------------
-# ChromaDB ingestion
+# JSON Vector Store Builder
 # ---------------------------------------------------------------------------
 
-def build_collection(chunks: List[str], embeddings: List[List[float]]) -> None:
-    """Create (or reset) a ChromaDB collection and insert all chunks.
+def build_store(chunks: List[str], embeddings: List[List[float]]) -> None:
+    """Save chunks and pre-computed embeddings to a local JSON file.
 
     Parameters
     ----------
@@ -132,33 +129,21 @@ def build_collection(chunks: List[str], embeddings: List[List[float]]) -> None:
     embeddings : list[list[float]]
         Pre‑computed embedding vectors, one per chunk.
     """
-    client: chromadb.ClientAPI = chromadb.PersistentClient(path=CHROMA_DIR)
+    store_data = []
+    for i, (chunk, embedding) in enumerate(zip(chunks, embeddings)):
+        store_data.append({
+            "id": f"chunk_{i}",
+            "text": chunk,
+            "embedding": embedding
+        })
+        print(f"[KB] 💾  Prepared chunk {i}/{len(chunks)}...")
 
-    # Delete the old collection (if any) so we get a clean rebuild.
-    try:
-        client.delete_collection(name=COLLECTION_NAME)
-        print(f"[KB] 🗑️   Deleted existing collection '{COLLECTION_NAME}'.")
-    except Exception:
-        pass  # Collection didn't exist yet — nothing to delete.
-
-    collection = client.create_collection(name=COLLECTION_NAME)
-
-    # ChromaDB requires string IDs for each document.
-    ids: List[str] = [f"chunk_{i}" for i in range(len(chunks))]
-
-    # Optional metadata: store the chunk index for traceability.
-    metadatas: List[dict] = [{"chunk_index": i} for i in range(len(chunks))]
-
-    collection.add(
-        ids=ids,
-        documents=chunks,
-        embeddings=embeddings,
-        metadatas=metadatas,
-    )
+    with open(VECTOR_STORE_FILE, "w", encoding="utf-8") as f:
+        json.dump(store_data, f, indent=2, ensure_ascii=False)
 
     print(
-        f"[KB] ✅  Collection '{COLLECTION_NAME}' built with "
-        f"{collection.count()} document(s) in {CHROMA_DIR}."
+        f"[KB] ✅  Vector store saved to '{VECTOR_STORE_FILE.name}' with "
+        f"{len(store_data)} document(s)."
     )
 
 
@@ -180,7 +165,7 @@ def main() -> None:
         sys.exit("❌  No text chunks found — is knowledge.txt empty?")
 
     embeddings: List[List[float]] = embed_texts(chunks)
-    build_collection(chunks, embeddings)
+    build_store(chunks, embeddings)
 
     print("\n[KB] 🎉  Knowledge base is ready for RAG queries!\n")
 
