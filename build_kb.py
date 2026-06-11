@@ -19,6 +19,10 @@ import sys
 from pathlib import Path
 from typing import List
 
+# Force UTF-8 stdout/stderr to prevent UnicodeEncodeError on Windows terminals
+sys.stdout.reconfigure(encoding='utf-8')
+sys.stderr.reconfigure(encoding='utf-8')
+
 from dotenv import load_dotenv
 
 # ---------------------------------------------------------------------------
