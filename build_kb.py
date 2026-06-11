@@ -138,7 +138,7 @@ def build_collection(chunks: List[str], embeddings: List[List[float]]) -> None:
     try:
         client.delete_collection(name=COLLECTION_NAME)
         print(f"[KB] 🗑️   Deleted existing collection '{COLLECTION_NAME}'.")
-    except ValueError:
+    except Exception:
         pass  # Collection didn't exist yet — nothing to delete.
 
     collection = client.create_collection(name=COLLECTION_NAME)
