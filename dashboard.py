@@ -152,7 +152,7 @@ with col_original:
         value=selected_row["body"],
         height=320,
         disabled=True,
-        key="original_body",
+        key=f"original_body_{selected_row['id']}",
     )
 
 with col_draft:
@@ -161,7 +161,7 @@ with col_draft:
         "Edit the draft before sending",
         value=selected_row["ai_draft"],
         height=320,
-        key="editable_draft",
+        key=f"editable_draft_{selected_row['id']}",
     )
 
 # ---- Action buttons ---------------------------------------------------------
