@@ -100,3 +100,40 @@ email_id: int = selected_row["id"]
 # Show a quick metric so staff know how many emails are left
 st.sidebar.markdown("---")
 st.sidebar.metric(label="Emails remaining", value=len(pending))
+
+# ===========================================================================
+# Main panel — Review interface
+# ===========================================================================
+st.markdown("---")
+
+# Clear, non‑technical instructions for the reviewer
+st.markdown(
+    "### 📝  Review the AI draft below\n"
+    "Read the **original customer email** on the left.  "
+    "The AI has prepared a **draft reply** on the right — "
+    "make any edits you need, then click **Approve & Send Email**."
+)
+
+col_query, col_draft = st.columns(2)
+
+with col_query:
+    st.markdown("#### 📄  Original Customer Email")
+    st.text_area(
+        "Customer's message (read‑only)",
+        value=selected_row["body"],
+        height=340,
+        disabled=True,
+        # CRITICAL: key includes email_id so Streamlit creates a fresh widget
+        # each time the user selects a different email in the sidebar.
+        key=f"query_{email_id}",
+    )
+
+with col_draft:
+    st.markdown("#### ✏️  AI Draft Reply  *(editable)*")
+    edited_draft: str = st.text_area(
+        "Edit the draft before sending",
+        value=selected_row["ai_draft"],
+        height=340,
+        # CRITICAL: same per‑email key strategy for the editable area.
+        key=f"draft_{email_id}",
+    )
