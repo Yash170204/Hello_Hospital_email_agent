@@ -2,14 +2,22 @@
 main.py — Entry point for the HelloHospital HITL Email Agent.
 
 Orchestrates the ingestion → draft‐generation → storage pipeline on a
-60‑second polling loop.  Designed to run as a long‑lived background
+60‑second polling loop.  Designed to run as a long‐lived background
 process (e.g. via ``python main.py`` inside a tmux/screen session or as
 a systemd service).
 """
 
 from __future__ import annotations
 
+import os
 import time
+
+# 1. Import load_dotenv from the dotenv package
+from dotenv import load_dotenv
+
+# 2. Call load_dotenv() immediately so it reads your .env file
+# before importing the rest of your modules
+load_dotenv()
 
 from db import get_connection, init_db
 from ingestion import fetch_unread_emails
@@ -76,7 +84,7 @@ def process_emails() -> int:
                 sender=record["sender"],
                 subject=record["subject"],
                 body=record["body"],
-                ai_draft=draft,
+                ai_draft=draft
             )
             processed += 1
         except Exception as exc:
