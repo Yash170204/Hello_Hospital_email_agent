@@ -50,3 +50,53 @@ def fetch_pending_emails() -> List[sqlite3.Row]:
         return rows
     finally:
         conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Streamlit UI — Page setup
+# ---------------------------------------------------------------------------
+import streamlit as st  # noqa: E402
+
+st.set_page_config(
+    page_title="HelloHospital Support Queue",
+    page_icon="🏥",
+    layout="wide",
+)
+
+# ---- Header ----------------------------------------------------------------
+st.title("🏥 HelloHospital Support Queue")
+st.caption("Review AI‑drafted replies, make edits if needed, and send with one click.")
+
+# ---- Load the pending queue -------------------------------------------------
+pending: List[sqlite3.Row] = fetch_pending_emails()
+
+if not pending:
+    # Big, unmissable empty‑state so staff know there's nothing to do.
+    st.markdown("<br>", unsafe_allow_html=True)
+    st.success("## 🎉  Inbox Zero!\nYou are all caught up. Check back later for new emails.")
+    st.balloons()
+    st.stop()
+
+# ---- Sidebar: email selector ------------------------------------------------
+st.sidebar.header("📬  Pending Emails")
+
+# Build human‑friendly labels: "From: alice@ex.com — Subject: Billing issue"
+email_labels: List[str] = [
+    f"From: {row['sender']}  —  Subject: {row['subject']}"
+    for row in pending
+]
+
+selected_label: str = st.sidebar.selectbox(
+    "Select an email to review:",
+    options=email_labels,
+    help="Pick an email from the queue.  The oldest emails appear first.",
+)
+
+# Resolve the selected label back to its row
+selected_index: int = email_labels.index(selected_label)
+selected_row: sqlite3.Row = pending[selected_index]
+email_id: int = selected_row["id"]
+
+# Show a quick metric so staff know how many emails are left
+st.sidebar.markdown("---")
+st.sidebar.metric(label="Emails remaining", value=len(pending))
