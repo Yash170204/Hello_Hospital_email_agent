@@ -1,29 +1,32 @@
-HelloHospital — General Information
-HelloHospital is a multi-specialty healthcare facility located in Bengaluru, India. We are open 24/7 for emergencies. Our outpatient department (OPD) operates Monday through Saturday, 8:00 AM to 8:00 PM. We are closed on Sundays for OPD, but the emergency ward remains fully staffed.
+HelloHospital — Business Overview
+HelloHospital provides simple, secure software made specifically for Indian doctors. The platform functions as a comprehensive clinic management application designed to reduce paperwork and administrative headaches. The company is on a mission to help build over one million modern clinics across Tier-2 and Tier-3 cities in India.
 
-Appointment Booking
-Patients can book appointments online through our patient portal at portal.hellohospital.in, by calling our front desk at +91-80-1234-5678, or by walking in during OPD hours. Online appointments require a registered patient ID. New patients can register at the front desk with a valid government-issued photo ID (Aadhaar, passport, or driving licence).
+Target Audience — Ideal Users
+The software is designed for specialized clinical practices. It is explicitly listed as a perfect fit for Gynecology, Pediatrics, Cardiology, Surgical Specialists, and Diabetologists.
 
-Billing and Insurance
-HelloHospital accepts all major insurance providers including Star Health, HDFC Ergo, ICICI Lombard, New India Assurance, and Bajaj Allianz. Cashless claims must be pre-approved by your insurer. Patients should bring their insurance card and a valid photo ID at the time of admission. For billing disputes, please email billing@hellohospital.in or call the billing helpline at +91-80-1234-5679.
+Target Audience — Non-Ideal Users
+The platform is not intended for practices seeking generic AI chatbots, casual inquiry management, or marketing and spam campaigns.
 
-Lab Reports and Medical Records
-Lab reports are typically available within 24–48 hours of sample collection. Patients can download reports from the patient portal using their patient ID and registered mobile number. Physical copies can be collected from the diagnostics counter on the ground floor. For medical record requests older than 6 months, please submit a written request to the Medical Records Department with a valid ID.
+Automated Patient CRM
+The system provides a centralized dashboard to manage appointments, securely store patient records, and track daily clinical income.
 
-Departments and Specialties
-HelloHospital offers the following specialties: Cardiology, Orthopedics, Neurology, Pediatrics, Obstetrics & Gynecology, General Surgery, Dermatology, ENT, Ophthalmology, Urology, Pulmonology, and Oncology. Each department has dedicated consultation rooms on floors 2 through 5.
+WhatsApp Communication
+Patient interactions, including automated follow-ups and reminders, are handled via a seamless WhatsApp-based system. Patients are not required to download any app.
 
-Pharmacy
-Our in-house pharmacy is located on the ground floor and is open 24/7. Prescriptions issued by HelloHospital doctors can be filled immediately. External prescriptions are accepted but must be verified by our pharmacy staff. Home delivery of medicines is available within Bengaluru city limits — call +91-80-1234-5680 to arrange delivery.
+Missed Call Automation
+The software prevents lost opportunities by instantly sending a WhatsApp message and a booking link whenever a patient call is missed.
 
-Emergency Services
-Our Emergency Department is staffed around the clock with board-certified emergency physicians, trauma surgeons, and critical-care nurses. Ambulance services can be requested by dialing +91-80-1234-5600. We operate 3 ICU units with a total of 45 beds. Emergency triage follows international standards — patients are prioritised based on clinical severity, not arrival time.
+Digital Presence
+Doctors receive a custom, lifetime free booking website and personal booking link to establish their online footprint.
 
-Visitor Policy
-Visiting hours are 10:00 AM to 12:00 PM and 4:00 PM to 6:00 PM daily. Only two visitors are allowed per patient at a time. Children under 12 are not permitted in the ICU. Visitors must wear hospital-issued ID badges at all times. Special visiting arrangements for critical patients can be discussed with the nursing supervisor.
+Revenue Management
+The platform tracks collections and handles automated payments upon booking.
 
-Feedback and Complaints
-We take patient feedback seriously. You can submit feedback via the patient portal, by filling out a form at the front desk, or by emailing feedback@hellohospital.in. Formal complaints are acknowledged within 24 hours and resolved within 7 working days. For urgent concerns, ask to speak with the Patient Relations Officer on duty.
+Onboarding & Pricing
+Setup: The platform features an instant setup process that takes under 10 minutes and does not require an IT expert. Trial: Doctors can start with a 1-month free trial. Account creation takes 30 seconds and requires no credit card.
 
-COVID-19 and Infection Control
-All patients and visitors must wear masks in clinical areas. COVID-19 RT-PCR and Rapid Antigen testing is available at the diagnostics lab. Results are delivered within 6 hours for rapid tests and 24 hours for RT-PCR. Vaccination services are available in Block C, ground floor, Monday to Friday, 9:00 AM to 4:00 PM.
+Security & Data Compliance
+Legal Compliance: HelloHospital is fully aligned with India's Digital Personal Data Protection (DPDP) Act 2023. The company acts as a Data Processor, operating solely under the doctor's instructions. Data Sovereignty: Data is hosted exclusively on secure, locally empanelled Indian cloud servers, ensuring 100% Indian sovereignty and data localization. Privacy & Isolation: Patient data is protected by logically partitioned database silos, meaning patient records are never merged or visible to other clinics. The company enforces a strict zero-third-party commercial sharing policy.
+
+Company Leadership
+Founder & CEO: Swati Mittal. She is an IIT and MICA Alumna with over 10 years of experience in HealthTech and AI Automation.
