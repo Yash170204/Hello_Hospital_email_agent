@@ -42,3 +42,44 @@ def fetch_pending_emails() -> List[sqlite3.Row]:
         return rows
     finally:
         conn.close()
+
+
+# ---------------------------------------------------------------------------
+# Streamlit UI
+# ---------------------------------------------------------------------------
+import streamlit as st  # noqa: E402
+
+st.set_page_config(
+    page_title="HelloHospital Support Dashboard",
+    page_icon="🏥",
+    layout="wide",
+)
+
+st.title("🏥 HelloHospital Support Dashboard")
+st.caption("Human‑in‑the‑Loop review queue — approve, edit, or escalate AI drafts.")
+
+# Fetch the current queue
+pending = fetch_pending_emails()
+
+if not pending:
+    st.success("🎉 **Inbox Zero!** No emails to review.")
+    st.balloons()
+    st.stop()
+
+# ---- Sidebar: email selector ------------------------------------------------
+st.sidebar.header("📬 Pending Emails")
+
+email_options = {
+    f"#{row['id']}  ·  {row['sender']}  —  {row['subject']}": idx
+    for idx, row in enumerate(pending)
+}
+
+selected_label = st.sidebar.selectbox(
+    "Choose an email to review:",
+    options=list(email_options.keys()),
+)
+
+selected_row = pending[email_options[selected_label]]
+
+st.sidebar.markdown("---")
+st.sidebar.metric("Queue depth", len(pending))
