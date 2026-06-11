@@ -9,6 +9,9 @@ __pycache__/
 # SQLite database
 emails.db
 
+# ChromaDB vector store
+chroma_db/
+
 # IDE / Editor
 .vscode/
 .idea/
