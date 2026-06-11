@@ -83,3 +83,29 @@ selected_row = pending[email_options[selected_label]]
 
 st.sidebar.markdown("---")
 st.sidebar.metric("Queue depth", len(pending))
+
+# ---- Main panel: review interface -------------------------------------------
+st.markdown("---")
+st.subheader(f"📧  Reviewing: {selected_row['subject']}")
+st.markdown(f"**From:** `{selected_row['sender']}`")
+
+col_original, col_draft = st.columns(2)
+
+with col_original:
+    st.markdown("#### 📄 Original Email")
+    st.text_area(
+        "Email body (read‑only)",
+        value=selected_row["body"],
+        height=320,
+        disabled=True,
+        key="original_body",
+    )
+
+with col_draft:
+    st.markdown("#### ✏️ AI Draft Reply")
+    edited_draft = st.text_area(
+        "Edit the draft before sending",
+        value=selected_row["ai_draft"],
+        height=320,
+        key="editable_draft",
+    )
