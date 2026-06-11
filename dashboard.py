@@ -244,8 +244,8 @@ with col_draft:
     )
     
     # Render the button inside a neat column layout directly below the text area
-    col_btn_1, col_btn_2, col_btn_3 = st.columns([6, 2, 2])
-    with col_btn_3:
+    spacer, btn_col = st.columns([7, 3])
+    with btn_col:
         btn_clicked = st.button(
             "✅  Approve & Send Email",
             type="primary",
