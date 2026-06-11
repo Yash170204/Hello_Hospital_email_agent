@@ -12,6 +12,9 @@ emails.db
 # ChromaDB vector store
 chroma_db/
 
+# Local JSON Vector Store
+vector_store.json
+
 # IDE / Editor
 .vscode/
 .idea/
