@@ -1,15 +1,16 @@
 """
 build_kb.py — Knowledge‑base builder for HelloHospital RAG pipeline.
 
-Reads ``knowledge.txt``, splits it into paragraph‑level chunks, generates
-vector embeddings via the Google Gemini Embedding API, and stores
+Iterates through a directory of documents (docs/), extracts text from
+supported formats (.txt, .pdf, .docx), splits it into paragraph‑level chunks,
+generates vector embeddings via the Google Gemini Embedding API, and stores
 everything in a local JSON vector store (vector_store.json).
 
 Usage:
     python build_kb.py          # one‑time build (or re‑run to refresh)
 
 Prerequisites:
-    pip install google-genai python-dotenv
+    pip install google-genai python-dotenv pypdf python-docx
 """
 
 from __future__ import annotations
@@ -19,6 +20,8 @@ import sys
 import json
 from pathlib import Path
 from typing import List
+import pypdf
+import docx
 
 # Force UTF-8 stdout/stderr to prevent UnicodeEncodeError on Windows terminals
 sys.stdout.reconfigure(encoding='utf-8')
@@ -44,7 +47,6 @@ if not GEMINI_API_KEY:
 client = genai.Client(api_key=GEMINI_API_KEY)
 
 # Paths
-KNOWLEDGE_FILE: Path = Path(__file__).resolve().parent / "knowledge.txt"
 VECTOR_STORE_FILE: Path = Path(__file__).resolve().parent / "vector_store.json"
 
 # Embedding model
@@ -52,36 +54,79 @@ EMBEDDING_MODEL: str = "gemini-embedding-2"
 
 
 # ---------------------------------------------------------------------------
-# Text chunking
+# Document Text Extraction
 # ---------------------------------------------------------------------------
 
-def load_and_chunk(filepath: Path) -> List[str]:
-    """Read a text file and split it into chunks on double newlines.
+def extract_text_from_file(filepath: Path) -> str:
+    """Extract text from a file based on its extension (.txt, .pdf, .docx)."""
+    ext = filepath.suffix.lower()
+    
+    if ext == ".txt":
+        return filepath.read_text(encoding="utf-8", errors="ignore")
+        
+    elif ext == ".pdf":
+        text_parts = []
+        with open(filepath, "rb") as f:
+            reader = pypdf.PdfReader(f)
+            for page in reader.pages:
+                page_text = page.extract_text()
+                if page_text:
+                    text_parts.append(page_text)
+        return "\n".join(text_parts)
+        
+    elif ext == ".docx":
+        doc = docx.Document(filepath)
+        return "\n".join([p.text for p in doc.paragraphs if p.text])
+        
+    else:
+        raise ValueError(f"Unsupported file format: {ext}")
 
-    Each chunk is stripped of leading/trailing whitespace.  Empty chunks
-    (e.g. from extra blank lines) are discarded.
+
+def load_all_documents(docs_dir: Path) -> List[str]:
+    """Iterate through all files in the directory and extract chunks.
 
     Parameters
     ----------
-    filepath : Path
-        Absolute path to the knowledge‑base text file.
+    docs_dir : Path
+        Path to the directory containing files to index.
 
     Returns
     -------
     list[str]
-        Non‑empty text chunks ready for embedding.
+        A combined list of text chunks from all supported files.
     """
-    raw_text: str = filepath.read_text(encoding="utf-8")
+    if not docs_dir.exists():
+        print(f"[KB] ⚠️  Documents directory '{docs_dir.name}' does not exist.")
+        return []
 
-    # Split on double newlines (paragraph boundaries)
-    chunks: List[str] = [
-        chunk.strip()
-        for chunk in raw_text.split("\n\n")
-        if chunk.strip()
-    ]
-
-    print(f"[KB] 📄  Loaded {filepath.name} — {len(chunks)} chunk(s) found.")
-    return chunks
+    all_chunks: List[str] = []
+    
+    # Sort files to ensure deterministic indexing order
+    for file_path in sorted(docs_dir.iterdir()):
+        if file_path.is_dir() or file_path.name.startswith("."):
+            continue
+            
+        try:
+            text = extract_text_from_file(file_path)
+            if not text.strip():
+                print(f"[KB] ⚠️  Skipped empty file: {file_path.name}")
+                continue
+                
+            # Split text on double newlines (paragraphs)
+            file_chunks = [
+                chunk.strip()
+                for chunk in text.split("\n\n")
+                if chunk.strip()
+            ]
+            
+            if file_chunks:
+                all_chunks.extend(file_chunks)
+                print(f"[KB] 📄  Loaded {file_path.name} — extracted {len(file_chunks)} chunk(s).")
+                
+        except Exception as exc:
+            print(f"[KB] ⚠️  Failed to load {file_path.name}: {exc}")
+            
+    return all_chunks
 
 
 # ---------------------------------------------------------------------------
@@ -136,7 +181,6 @@ def build_store(chunks: List[str], embeddings: List[List[float]]) -> None:
             "text": chunk,
             "embedding": embedding
         })
-        print(f"[KB] 💾  Prepared chunk {i}/{len(chunks)}...")
 
     with open(VECTOR_STORE_FILE, "w", encoding="utf-8") as f:
         json.dump(store_data, f, indent=2, ensure_ascii=False)
@@ -157,12 +201,26 @@ def main() -> None:
     print("  HelloHospital — Knowledge Base Builder (RAG)")
     print("=" * 60)
 
-    if not KNOWLEDGE_FILE.exists():
-        sys.exit(f"❌  Knowledge file not found: {KNOWLEDGE_FILE}")
+    docs_dir = Path(__file__).resolve().parent / "docs"
+    old_knowledge_file = Path(__file__).resolve().parent / "knowledge.txt"
+    
+    # Create the docs directory if it doesn't exist
+    if not docs_dir.exists():
+        docs_dir.mkdir(parents=True, exist_ok=True)
+        print(f"[KB] 📂  Created documents directory: '{docs_dir.name}/'")
+        
+    # Migrate old knowledge.txt to docs/ if it exists and docs/ is empty
+    if old_knowledge_file.exists() and not any(docs_dir.iterdir()):
+        import shutil
+        try:
+            shutil.copy(old_knowledge_file, docs_dir / "knowledge.txt")
+            print(f"[KB] 📦  Migrated root 'knowledge.txt' to '{docs_dir.name}/knowledge.txt'.")
+        except Exception as exc:
+            print(f"[KB] ⚠️  Could not migrate knowledge.txt: {exc}")
 
-    chunks: List[str] = load_and_chunk(KNOWLEDGE_FILE)
+    chunks: List[str] = load_all_documents(docs_dir)
     if not chunks:
-        sys.exit("❌  No text chunks found — is knowledge.txt empty?")
+        sys.exit("❌  No text chunks found — is the docs/ directory empty or contains unsupported files?")
 
     embeddings: List[List[float]] = embed_texts(chunks)
     build_store(chunks, embeddings)
