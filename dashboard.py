@@ -126,48 +126,7 @@ st.set_page_config(
     layout="wide",
 )
 
-# Custom CSS for UI polishing, layout alignment, and the floating button
-st.markdown(
-    """
-    <style>
-    /* Relative positioning wrapper for floating compose elements */
-    .draft-container {
-        position: relative;
-    }
-    
-    /* Target Streamlit primary button component inside the container and style it to float */
-    .draft-container button {
-        position: absolute !important;
-        bottom: 12px !important;
-        right: 12px !important;
-        z-index: 99 !important;
-        background-color: #28a745 !important;
-        color: white !important;
-        border: 1px solid #28a745 !important;
-        border-radius: 6px !important;
-        padding: 6px 14px !important;
-        font-weight: 600 !important;
-        font-size: 0.9rem !important;
-        box-shadow: 0 4px 6px rgba(0,0,0,0.15) !important;
-        transition: background-color 0.2s ease, border-color 0.2s ease !important;
-    }
-    
-    /* Darker green hover state */
-    .draft-container button:hover {
-        background-color: #218838 !important;
-        border-color: #1e7e34 !important;
-        color: white !important;
-    }
-    
-    /* Active/click state */
-    .draft-container button:active {
-        background-color: #1e7e34 !important;
-        border-color: #1c7430 !important;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True
-)
+
 
 # ---- Header ----------------------------------------------------------------
 st.title("🏥 HelloHospital Support Queue")
@@ -275,7 +234,6 @@ with col_query:
 
 with col_draft:
     st.markdown("#### ✏️  AI Draft Reply  *(editable)*")
-    st.markdown('<div class="draft-container">', unsafe_allow_html=True)
     edited_draft: str = st.text_area(
         "Edit the draft before sending",
         value=selected_row["ai_draft"],
@@ -285,13 +243,15 @@ with col_draft:
         label_visibility="collapsed"
     )
     
-    # Render button inside the draft-container so it floats absolute
-    btn_clicked = st.button(
-        "✅  Approve & Send Email",
-        type="primary",
-        key=f"btn_{email_id}"
-    )
-    st.markdown('</div>', unsafe_allow_html=True)
+    # Render the button inside a neat column layout directly below the text area
+    col_btn_1, col_btn_2, col_btn_3 = st.columns([6, 2, 2])
+    with col_btn_3:
+        btn_clicked = st.button(
+            "✅  Approve & Send Email",
+            type="primary",
+            use_container_width=True,
+            key=f"btn_{email_id}"
+        )
 
 # Trigger email dispatch and state updates on button click
 if btn_clicked:
