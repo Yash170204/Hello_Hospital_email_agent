@@ -8,7 +8,9 @@ edit AI‑generated draft replies, and approve/send them via SMTP.
 from __future__ import annotations
 
 import os
+import smtplib
 import sqlite3
+from email.mime.text import MIMEText
 from typing import List
 
 from dotenv import load_dotenv
@@ -42,6 +44,58 @@ def fetch_pending_emails() -> List[sqlite3.Row]:
         return rows
     finally:
         conn.close()
+
+
+def mark_as_sent(email_id: int) -> None:
+    """Update the status of a processed email to 'Sent'."""
+    conn = sqlite3.connect(DB_PATH)
+    try:
+        conn.execute(
+            "UPDATE emails SET status = 'Sent' WHERE id = ?;", (email_id,)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def send_email(to_address: str, subject: str, body: str) -> None:
+    """Send an email via SMTP (Gmail TLS on port 587).
+
+    Reads EMAIL_ACCOUNT and EMAIL_PASSWORD from environment variables
+    loaded by ``load_dotenv()`` at module level.
+
+    Parameters
+    ----------
+    to_address : str — recipient email address
+    subject    : str — email subject line
+    body       : str — plain‑text email body
+
+    Raises
+    ------
+    RuntimeError
+        If SMTP credentials are not configured.
+    smtplib.SMTPException
+        On any SMTP transport error.
+    """
+    smtp_user = os.getenv("EMAIL_ACCOUNT")
+    smtp_pass = os.getenv("EMAIL_PASSWORD")
+
+    if not smtp_user or not smtp_pass:
+        raise RuntimeError(
+            "Missing SMTP credentials: set EMAIL_ACCOUNT and EMAIL_PASSWORD in .env"
+        )
+
+    msg = MIMEText(body)
+    msg["From"] = smtp_user
+    msg["To"] = to_address
+    msg["Subject"] = f"Re: {subject}"
+
+    with smtplib.SMTP("smtp.gmail.com", 587) as server:
+        server.ehlo()
+        server.starttls()
+        server.ehlo()
+        server.login(smtp_user, smtp_pass)
+        server.sendmail(smtp_user, to_address, msg.as_string())
 
 
 # ---------------------------------------------------------------------------
@@ -109,3 +163,26 @@ with col_draft:
         height=320,
         key="editable_draft",
     )
+
+# ---- Action buttons ---------------------------------------------------------
+st.markdown("---")
+
+btn_col, spacer = st.columns([1, 3])
+
+with btn_col:
+    if st.button("✅ Approve & Send", type="primary", use_container_width=True):
+        try:
+            send_email(
+                to_address=selected_row["sender"],
+                subject=selected_row["subject"],
+                body=edited_draft,
+            )
+            mark_as_sent(selected_row["id"])
+            st.success(
+                f"✉️ Reply sent to **{selected_row['sender']}** and marked as Sent."
+            )
+            st.rerun()
+        except RuntimeError as exc:
+            st.error(f"⚙️ Configuration error: {exc}")
+        except Exception as exc:
+            st.error(f"❌ Failed to send email: {exc}")
