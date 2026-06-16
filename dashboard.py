@@ -55,36 +55,46 @@ def fetch_pending_emails() -> List[sqlite3.Row]:
         conn.close()
 
 
-def mark_as_sent(email_id: int) -> None:
-    """Mark a reviewed email as 'Sent' in the database.
+def mark_as_sent(email_id: int, sender_alias: str, personality: str, final_reply: str) -> None:
+    """Mark a reviewed email as 'Sent' in the database and save metadata.
 
     Parameters
     ----------
-    email_id : int
-        Primary‑key ``id`` of the row to update.
+    email_id     : int — Primary‑key ``id`` of the row to update.
+    sender_alias : str — The chosen email address alias used for sending.
+    personality  : str — The personality style rules applied.
+    final_reply  : str — The final text sent.
     """
     conn: sqlite3.Connection = sqlite3.connect(DB_PATH)
     try:
         conn.execute(
-            "UPDATE emails SET status = 'Sent' WHERE id = ?;",
-            (email_id,),
+            """
+            UPDATE emails 
+            SET status = 'Sent', 
+                sender_alias = ?, 
+                personality = ?, 
+                final_reply = ? 
+            WHERE id = ?;
+            """,
+            (sender_alias, personality, final_reply, email_id),
         )
         conn.commit()
     finally:
         conn.close()
 
 
-def send_email(to_address: str, subject: str, body: str) -> None:
-    """Send a reply via Gmail SMTP (TLS on port 587).
+def send_email(to_address: str, subject: str, body: str, sender_alias: str) -> None:
+    """Send a reply via Gmail SMTP (TLS on port 587) with a custom From alias.
 
     Credentials are read from the environment variables ``EMAIL_ACCOUNT``
     and ``EMAIL_PASSWORD`` which must be set in the ``.env`` file.
 
     Parameters
     ----------
-    to_address : str — the recipient (original sender of the support email)
-    subject    : str — original subject line ("Re: " is prepended automatically)
-    body       : str — the approved/edited reply text
+    to_address   : str — the recipient (original sender of the support email)
+    subject      : str — original subject line ("Re: " is prepended automatically)
+    body         : str — the approved/edited reply text
+    sender_alias : str — the From header alias to present to the user
 
     Raises
     ------
@@ -103,7 +113,7 @@ def send_email(to_address: str, subject: str, body: str) -> None:
         )
 
     msg = MIMEText(body)
-    msg["From"]    = smtp_user
+    msg["From"]    = sender_alias
     msg["To"]      = to_address
     msg["Subject"] = f"Re: {subject}"
 
@@ -125,8 +135,6 @@ st.set_page_config(
     page_icon="🏥",
     layout="wide",
 )
-
-
 
 # ---- Header ----------------------------------------------------------------
 st.title("🏥 HelloHospital Support Queue")
@@ -234,14 +242,56 @@ with col_query:
 
 with col_draft:
     st.markdown("#### ✏️  AI Draft Reply  *(editable)*")
+    
+    # ⚙️ Identity & Style Configuration Area
+    st.markdown("##### ⚙️ Sender & Tone Configuration")
+    col_sender, col_personality = st.columns(2)
+    with col_sender:
+        sender_alias = st.selectbox(
+            "Send email from:",
+            options=["hhm@hellohospital.in", "support@hellohospital.in"],
+            help="Select the outgoing sender alias.",
+            key=f"sender_alias_{email_id}"
+        )
+    with col_personality:
+        personality = st.selectbox(
+            "Response tone/style:",
+            options=["Formal & Professional", "Empathetic & Warm", "Short & Direct"],
+            help="Select the tone style for generation.",
+            key=f"personality_{email_id}"
+        )
+
+    # Initialize Session State for Draft
+    draft_key = f"edited_draft_{email_id}"
+    if draft_key not in st.session_state:
+        st.session_state[draft_key] = selected_row["ai_draft"]
+
+    # Session state to track previous personality
+    prev_personality_key = f"prev_personality_{email_id}"
+    if prev_personality_key not in st.session_state:
+        st.session_state[prev_personality_key] = "Formal & Professional"
+
+    # Auto-regenerate on personality change
+    if st.session_state[prev_personality_key] != personality:
+        with st.spinner("Regenerating draft reply..."):
+            from llm import generate_llm_draft
+            new_draft = generate_llm_draft(selected_row["body"], personality=personality)
+            st.session_state[draft_key] = new_draft
+            st.session_state[prev_personality_key] = personality
+            st.toast("Draft regenerated with new tone!", icon="🔄")
+
+    # Render the Text Area
     edited_draft: str = st.text_area(
         "Edit the draft before sending",
-        value=selected_row["ai_draft"],
+        value=st.session_state[draft_key],
         height=340,
         # CRITICAL: same per‑email key strategy for the editable area.
-        key=f"draft_{email_id}",
+        key=f"draft_widget_{email_id}",
         label_visibility="collapsed"
     )
+    
+    # Update Session State with current text area value to preserve edits
+    st.session_state[draft_key] = edited_draft
     
     # Render the button inside a neat column layout directly below the text area
     spacer, btn_col = st.columns([7, 3])
@@ -256,12 +306,25 @@ with col_draft:
 # Trigger email dispatch and state updates on button click
 if btn_clicked:
     try:
+        # 1. Send SMTP mail
         send_email(
             to_address=selected_row["sender"],
             subject=selected_row["subject"],
             body=edited_draft,
+            sender_alias=sender_alias
         )
-        mark_as_sent(email_id)
+        
+        # 2. Mark as sent and update database
+        mark_as_sent(
+            email_id=email_id,
+            sender_alias=sender_alias,
+            personality=personality,
+            final_reply=edited_draft
+        )
+
+        # 3. Add successful reply to semantic FAQ cache
+        from llm import add_to_faq_cache
+        add_to_faq_cache(selected_row["body"], edited_draft)
 
         # Brief, friendly confirmation toast before the page refreshes.
         st.toast(

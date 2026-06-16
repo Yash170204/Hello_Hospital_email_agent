@@ -15,6 +15,9 @@ chroma_db/
 # Local JSON Vector Store
 vector_store.json
 
+# FAQ Cache
+faq_cache.json
+
 # IDE / Editor
 .vscode/
 .idea/
