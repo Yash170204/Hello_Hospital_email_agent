@@ -137,7 +137,7 @@ st.set_page_config(
 )
 
 # ---- Header ----------------------------------------------------------------
-st.title("🏥 HelloHospital Support Queue")
+st.title("🏥 HelloHospital AI Support Hub")
 st.caption("Review AI‑drafted replies, make edits if needed, and send with one click.")
 
 # ---- Load the pending queue -------------------------------------------------
@@ -261,11 +261,6 @@ with col_draft:
             key=f"personality_{email_id}"
         )
 
-    # Initialize Session State for Draft
-    draft_key = f"edited_draft_{email_id}"
-    if draft_key not in st.session_state:
-        st.session_state[draft_key] = selected_row["ai_draft"]
-
     # Session state to track previous personality
     prev_personality_key = f"prev_personality_{email_id}"
     if prev_personality_key not in st.session_state:
@@ -273,12 +268,25 @@ with col_draft:
 
     # Auto-regenerate on personality change
     if st.session_state[prev_personality_key] != personality:
+        # Delete old state values to force Streamlit text area to refresh
+        draft_key = f"edited_draft_{email_id}"
+        widget_key = f"draft_widget_{email_id}"
+        if draft_key in st.session_state:
+            del st.session_state[draft_key]
+        if widget_key in st.session_state:
+            del st.session_state[widget_key]
+
         with st.spinner("Regenerating draft reply..."):
             from llm import generate_llm_draft
             new_draft = generate_llm_draft(selected_row["body"], personality=personality)
             st.session_state[draft_key] = new_draft
             st.session_state[prev_personality_key] = personality
             st.toast("Draft regenerated with new tone!", icon="🔄")
+
+    # Initialize Session State for Draft (if it was deleted above, or on initial load)
+    draft_key = f"edited_draft_{email_id}"
+    if draft_key not in st.session_state:
+        st.session_state[draft_key] = selected_row["ai_draft"]
 
     # Render the Text Area
     edited_draft: str = st.text_area(
@@ -324,7 +332,7 @@ if btn_clicked:
 
         # 3. Add successful reply to semantic FAQ cache
         from llm import add_to_faq_cache
-        add_to_faq_cache(selected_row["body"], edited_draft)
+        add_to_faq_cache(selected_row["body"], edited_draft, personality=personality)
 
         # Brief, friendly confirmation toast before the page refreshes.
         st.toast(

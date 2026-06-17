@@ -104,7 +104,7 @@ def _save_faq_cache(cache_data: List[dict]) -> None:
         print(f"[LLM] ⚠️  Could not save FAQ cache: {exc}")
 
 
-def add_to_faq_cache(query_text: str, reply_text: str) -> None:
+def add_to_faq_cache(query_text: str, reply_text: str, personality: str) -> None:
     """Embed the query and append the query-reply pair to the FAQ cache.
 
     Called when support staff approves and sends a message, allowing the
@@ -125,7 +125,8 @@ def add_to_faq_cache(query_text: str, reply_text: str) -> None:
         cache_data.append({
             "query": query_text,
             "reply": reply_text,
-            "embedding": embedding
+            "embedding": embedding,
+            "personality": personality
         })
         _save_faq_cache(cache_data)
         print(f"[LLM] 💾  Successfully added query/reply transaction to FAQ cache.")
@@ -162,7 +163,7 @@ Your task is to draft a polite, accurate reply to the patient's/doctor's email b
    sender's question, say: "I will escalate this to a specialist team \
    member who can help you further."
 3. Keep the tone warm, empathetic, and concise.
-4. Do NOT include any greeting — start directly with the answer.
+4. You MUST include a standard email structure: start with a professional greeting (e.g., "Dear Customer," or "Hello,") and conclude with a professional sign-off (e.g., "Best regards,\nHelloHospital Support Team").
 
 ## FACT SHEET (retrieved from HelloHospital knowledge base)
 {context}
@@ -256,10 +257,12 @@ def generate_llm_draft(email_body: str, personality: str = "Formal & Professiona
     best_reply = None
 
     for entry in faq_cache:
-        sim = _cosine_similarity(query_embedding, entry["embedding"])
-        if sim > best_score:
-            best_score = sim
-            best_reply = entry["reply"]
+        # Match only if the cached entry's personality matches the requested personality
+        if entry.get("personality") == personality:
+            sim = _cosine_similarity(query_embedding, entry["embedding"])
+            if sim > best_score:
+                best_score = sim
+                best_reply = entry["reply"]
 
     if best_score > 0.92:
         print(f"[LLM] ⚡ FAQ Cache Hit! (score: {best_score:.4f}). Saved 100% of generation tokens.")
